@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Student Bot v3 - Professional versiya
 O'zgarishlar:
 - Har bir xizmatga o'z savollari (rezyume endi mavzu so'ramaydi)
@@ -25,3 +26,7 @@ CLAUDE_MODEL=claude-3-5-sonnet-20241022
 OPENAI_API_KEY=gsk-...
 OPENAI_BASE_URL=https://api.groq.com/openai/v1
 OPENAI_MODEL=llama-3.3-70b-versatile
+=======
+# Nexlide-AI
+Bu loyiha talabalar uchun AI slayd yaratuvchi bot
+>>>>>>> 6d45b15072676a295f0276bc880e22e40b9c6415
