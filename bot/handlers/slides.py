@@ -47,10 +47,13 @@ async def go_step(msg, state, step):
 async def show_summary(msg, state):
     data=await state.get_data()
     count=int(data.get("count",15)); price=SLIDE_PRICES.get(count,5000)
-    user=await get_user(msg.from_user.id)
+    # MUHIM: cb.message.from_user = BOT, shuning uchun state da saqlangan user_id ni ishlatamiz
+    uid = int(data.get("user_id") or getattr(getattr(msg, "from_user", None), "id", 0) or 0)
+    user=await get_user(uid)
     is_free = (not user["is_free_used"] and count<=10)
     if is_free: price=0
     await state.update_data(price=price, is_free=is_free)
+    price_txt = "🎁 BEPUL (1-marta)" if is_free else f"{price:,} so'm"
     from bot.keyboards.slides_kb import DESIGNS, STYLES, LANGS
     txt=(f"📋 <b>Buyurtma tayyor!</b>\n\n"
          f"👤 Muallif: {data.get('author','-')}\n"
@@ -60,19 +63,45 @@ async def show_summary(msg, state):
          f"🎨 Dizayn: {DESIGNS.get(data.get('design','professional'),{}).get('name','-')}\n"
          f"🌈 Uslub: {STYLES.get(data.get('style','toq_kok'),{}).get('name','-')}\n"
          f"🌐 Til: {LANGS.get(data.get('lang','uz'),'-')}\n"
-         f"💰 Narx: {'🎁 BEPUL (1-marta)' if is_free else f'{price:,} so\'m'}\n"
+         f"💰 Narx: {price_txt}\n"
          f"💳 Balansingiz: {user['balance']:,} so'm")
     # back_kb dan farqli - summary_kb da To'lash bor
     await msg.answer(txt, parse_mode="HTML", reply_markup=summary_kb())
 
+
+# FALLBACK - agar biror tugma yuqoridagi handlerlarga tushmasa, shu ushlaydi va logga yozadi
+@router.callback_query((F.data.startswith("slides:count") | F.data.startswith("slides:design") | F.data.startswith("slides:style") | F.data.startswith("slides:lang")))
+async def slides_fallback(cb: CallbackQuery, state: FSMContext):
+    print(f"FALLBACK slides callback: {cb.data} | state={await state.get_state()}")
+    data = cb.data
+    # count_confirm
+    if data.startswith("slides:count_confirm:"):
+        count = int(data.split(":")[2]); await state.update_data(count=count); await go_step(cb.message, state, "design"); await cb.answer(); return
+    if data.startswith("slides:count:"):
+        count = int(data.split(":")[2]); await state.update_data(count=count); await cb.message.edit_reply_markup(reply_markup=slides_count_kb(count)); await cb.answer(f"{count} slayd tanlandi"); return
+    if data.startswith("slides:design_confirm:"):
+        await state.update_data(design=data.split(":")[2]); await go_step(cb.message, state, "style"); await cb.answer(); return
+    if data.startswith("slides:design:"):
+        await state.update_data(design=data.split(":")[2]); await cb.message.edit_reply_markup(reply_markup=design_kb(data.split(":")[2])); await cb.answer(); return
+    if data.startswith("slides:style_confirm:"):
+        await state.update_data(style=data.split(":")[2]); await go_step(cb.message, state, "lang"); await cb.answer(); return
+    if data.startswith("slides:style:"):
+        await state.update_data(style=data.split(":")[2]); await cb.message.edit_reply_markup(reply_markup=style_kb(data.split(":")[2])); await cb.answer(); return
+    if data.startswith("slides:lang_confirm:"):
+        await state.update_data(lang=data.split(":")[2]); await go_step(cb.message, state, "summary"); await cb.answer(); return
+    if data.startswith("slides:lang:"):
+        await state.update_data(lang=data.split(":")[2]); await cb.message.edit_reply_markup(reply_markup=lang_kb(data.split(":")[2])); await cb.answer(); return
+    await cb.answer(f"Tugma ushlanmadi: {data}")
+
+
 @router.message(F.text=="📊 Slayd Yaratish")
 async def start_slides_msg(msg: Message, state: FSMContext):
-    await state.clear(); await state.update_data(step="author")
+    await state.clear(); await state.update_data(step="author", user_id=msg.from_user.id)
     await go_step(msg, state, "author")
 
 @router.callback_query(F.data=="slides:restart")
 async def restart(cb: CallbackQuery, state: FSMContext):
-    await state.clear(); await go_step(cb.message, state, "author"); await cb.answer()
+    await state.clear(); await state.update_data(user_id=cb.from_user.id); await go_step(cb.message, state, "author"); await cb.answer()
 
 @router.callback_query(F.data=="slides:home")
 async def home(cb: CallbackQuery, state: FSMContext):
@@ -165,7 +194,8 @@ async def pay_slides(cb: CallbackQuery, state: FSMContext):
         path=f"output/slayd_{cb.from_user.id}.pptx"
         build_pptx(data.get("topic","Slayd"), data.get("author",""), data.get("fan",""), slides_data, data.get("style","toq_kok"), data.get("design","professional"), path)
         await add_order(cb.from_user.id, "slides", data.get("topic",""), count, price)
-        txt="🎁 BEPUL" if is_free else f"💰 {price:,} so'm yechildi"
+        pay_txt = "🎁 BEPUL" if is_free else f"{price:,} so'm yechildi"
+        txt = pay_txt
         await cb.message.answer_document(FSInputFile(path), caption=f"✅ Slayd tayyor!\n\n📝 {data.get('topic')}\n🔢 {count} ta slayd\n🎨 {data.get('design')} / {data.get('style')}\n{txt}\n\nYoqmadimi? /start bilan qayta yarating.", reply_markup=after_done_kb())
         await state.clear()
         try: os.remove(path)
