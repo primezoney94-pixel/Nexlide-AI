@@ -10,18 +10,33 @@ from bot.services.pptx_service import build_pptx
 from bot.config import settings
 import os
 router=Router()
+from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+def retry_kb():
+    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text='🔄 Qayta urinish — yana yasash', callback_data='slides:restart')], [InlineKeyboardButton(text='🏠 Bosh menyu', callback_data='slides:home')], [InlineKeyboardButton(text='💬 Yordam / Admin bilan bog\'lanish', callback_data='slides:home')]])
 class SlidesState(StatesGroup):
-    author=State(); fan=State(); topic=State(); count=State(); design=State(); style=State(); lang=State(); summary=State()
+    author=State(); university=State(); faculty=State(); group=State(); teacher=State(); fan=State(); topic=State(); count=State(); design=State(); style=State(); lang=State(); summary=State()
 # Tarix stack - Orqaga bosganda oldingi qadamga qaytish uchun
-HISTORY = {"author":"start","fan":"author","topic":"fan","count":"topic","design":"count","style":"design","lang":"style","summary":"lang"}
-STEP_TEXT = {"author":"1/7️⃣ Muallif","fan":"2/7️⃣ Fan","topic":"3/7️⃣ Mavzu","count":"4/7️⃣ Slayd soni","design":"5/7️⃣ Dizayn","style":"6/7️⃣ Uslub","lang":"7/7️⃣ Til"}
+HISTORY = {"author":"start","university":"author","faculty":"university","group":"faculty","teacher":"group","fan":"teacher","topic":"fan","count":"topic","design":"count","style":"design","lang":"style","summary":"lang"}
+STEP_TEXT = {"author":"1/11 Muallif","university":"2/11 Universitet","faculty":"3/11 Fakultet / Yo'nalish","group":"4/11 Guruh","teacher":"5/11 O'qituvchi","fan":"6/11 Fan","topic":"7/11 Mavzu","count":"8/11 Slayd soni","design":"9/11 Dizayn","style":"10/11 Uslub","lang":"11/11 Til"}
 
 async def go_step(msg, state, step):
     await state.update_data(step=step)
     data=await state.get_data()
     if step=="author":
         await state.set_state(SlidesState.author)
-        await msg.answer("👤 <b>1/7 — Muallif</b>\n\nIsm-familiyangizni yozing:\n<i>Misol: Ibrohim Norbutayev</i>", parse_mode="HTML", reply_markup=back_kb("slides:home"))
+        await msg.answer("✨ <b>1/11 — Muallif</b>\n\nZo'r tanlov, jigar! 🔥 Taqdimotingni sening noming bilan bezaymiz 😊\n\nIsm-familiyangizni yozing:\n<i>Misol: Ibrohim Norbutayev</i>", parse_mode="HTML", reply_markup=back_kb("slides:home"))
+    elif step=="university":
+        await state.set_state(SlidesState.university)
+        await msg.answer("🏛️ <b>2/11 — Universitet</b>\n\nAjoyib, davom etamiz! 💪\n\nUniversitet nomini yozing:\n<i>Misol: Toshkent Davlat Iqtisodiyot Universiteti</i>\n\nO'tkazib yuborish uchun: <b>-</b> yozing", parse_mode="HTML", reply_markup=back_kb())
+    elif step=="faculty":
+        await state.set_state(SlidesState.faculty)
+        await msg.answer("🎓 <b>3/11 — Fakultet / Yo'nalish</b>\n\nFakultet va yo'nalishni yozing:\n<i>Misol: Buxgalteriya hisobi va audit fakulteti</i>\n\nO'tkazib yuborish uchun: <b>-</b> yozing", parse_mode="HTML", reply_markup=back_kb())
+    elif step=="group":
+        await state.set_state(SlidesState.group)
+        await msg.answer("👥 <b>4/11 — Guruh</b>\n\nGuruhingizni yozing:\n<i>Misol: BH-23-01</i>\n\nO'tkazib yuborish uchun: <b>-</b> yozing", parse_mode="HTML", reply_markup=back_kb())
+    elif step=="teacher":
+        await state.set_state(SlidesState.teacher)
+        await msg.answer("👨‍🏫 <b>5/11 — O'qituvchi</b>\n\nO'qituvchi ism-familiyasini yozing:\n<i>Misol: A. Karimov</i>\n\nO'tkazib yuborish uchun: <b>-</b> yozing", parse_mode="HTML", reply_markup=back_kb())
     elif step=="fan":
         await state.set_state(SlidesState.fan)
         await msg.answer("📚 <b>2/7 — Fan nomi</b>\n\nQaysi fandan tayyorlaymiz?\n<i>Misol: Matematika, Tarix, Biologiya</i>", parse_mode="HTML", reply_markup=back_kb())
@@ -55,8 +70,12 @@ async def show_summary(msg, state):
     await state.update_data(price=price, is_free=is_free)
     price_txt = "🎁 BEPUL (1-marta)" if is_free else f"{price:,} so'm"
     from bot.keyboards.slides_kb import DESIGNS, STYLES, LANGS
-    txt=(f"📋 <b>Buyurtma tayyor!</b>\n\n"
+    txt=(f"🎉 <b>Buyurtmang deyarli tayyor, qoyil! 👏</b>\n\n"
          f"👤 Muallif: {data.get('author','-')}\n"
+         f"🏛️ Universitet: {data.get('university','-')}\n"
+         f"🎓 Fakultet: {data.get('faculty','-')}\n"
+         f"👥 Guruh: {data.get('group','-')}\n"
+         f"👨‍🏫 O'qituvchi: {data.get('teacher','-')}\n"
          f"📚 Fan: {data.get('fan','-')}\n"
          f"📝 Mavzu: {data.get('topic','-')}\n"
          f"🔢 Slaydlar: {count} ta\n"
@@ -105,7 +124,16 @@ async def restart(cb: CallbackQuery, state: FSMContext):
 
 @router.callback_query(F.data=="slides:home")
 async def home(cb: CallbackQuery, state: FSMContext):
-    await state.clear(); await cb.message.answer("Bosh menyu:", reply_markup=main_kb()); await cb.answer()
+    await state.clear()
+    from aiogram.types import ReplyKeyboardRemove as _RKR
+    # Eski pastki tugmalarni o'chir — 1 marta yetarli, keyin yo'qoladi
+    await cb.message.answer("👋 Qaytganingdan xursandman, jigar! 😊 Qani, davom etamiz! 🔥", reply_markup=_RKR())
+    from bot.keyboards.main import back_to_menu_text as _bt
+    try:
+        _txt=_bt(cb.from_user.first_name or "jigar")
+    except Exception:
+        _txt="🏠 Bosh menyu — keraklisini tanla, jigar! ✨"
+    await cb.message.answer(_txt, parse_mode="HTML", reply_markup=main_kb()); await cb.answer()
 
 @router.callback_query(F.data=="slides:back")
 async def back_handler(cb: CallbackQuery, state: FSMContext):
@@ -117,7 +145,19 @@ async def back_handler(cb: CallbackQuery, state: FSMContext):
 
 @router.message(SlidesState.author)
 async def got_author(msg: Message, state: FSMContext):
-    await state.update_data(author=msg.text.strip()); await go_step(msg, state, "fan")
+    await state.update_data(author=msg.text.strip()); await go_step(msg, state, "university")
+@router.message(SlidesState.university)
+async def got_university(msg: Message, state: FSMContext):
+    v=msg.text.strip(); await state.update_data(university="" if v=="-" else v); await go_step(msg, state, "faculty")
+@router.message(SlidesState.faculty)
+async def got_faculty(msg: Message, state: FSMContext):
+    v=msg.text.strip(); await state.update_data(faculty="" if v=="-" else v); await go_step(msg, state, "group")
+@router.message(SlidesState.group)
+async def got_group(msg: Message, state: FSMContext):
+    v=msg.text.strip(); await state.update_data(group="" if v=="-" else v); await go_step(msg, state, "teacher")
+@router.message(SlidesState.teacher)
+async def got_teacher(msg: Message, state: FSMContext):
+    v=msg.text.strip(); await state.update_data(teacher="" if v=="-" else v); await go_step(msg, state, "fan")
 @router.message(SlidesState.fan)
 async def got_fan(msg: Message, state: FSMContext):
     await state.update_data(fan=msg.text.strip()); await go_step(msg, state, "topic")
@@ -186,21 +226,59 @@ async def pay_slides(cb: CallbackQuery, state: FSMContext):
         await cb.message.answer(f"❌ Balans yetarli emas!\n\nKerak: {price:,} so'm\nBalansingiz: {user['balance']:,} so'm\nYetishmayapti: {price-user['balance']:,} so'm", reply_markup=insufficient_kb()); await cb.answer(); return
     if is_free: await update_user(cb.from_user.id, is_free_used=1)
     else: await update_user(cb.from_user.id, balance=user["balance"]-price)
-    await cb.message.answer("⏳ Slayd tayyorlanmoqda...\nDizayn chizilmoqda, 30-60 soniya kuting ⏳"); await cb.answer()
+    await cb.message.answer("⏳ Zo'r ish qilyapsan! 🔥\n\nSlayding tayyorlanmoqda... Dizayn chizilmoqda, 30-60 soniya kuting ⏳\n\nKursdoshlaring ham ko'rib havas qiladi, ishon! 😎"); await cb.answer()
     try:
         # AI ga to'liq ma'lumot bilan so'rov
-        ai_data={"topic":data.get("topic",""),"pages":count,"grade":data.get("fan",""),"lang":data.get("lang","uz")}
+        ai_data={"topic":data.get("topic",""),"pages":count,"grade":data.get("fan",""),"fan":data.get("fan",""),"lang":data.get("lang","uz"),"author":data.get("author",""),"university":data.get("university",""),"faculty":data.get("faculty",""),"group":data.get("group",""),"teacher":data.get("teacher",""),"design_level":data.get("design","professional"),"color_style":data.get("style","toq_kok"),"education_level":"Universitet talabasi","additional_requirements":"Rasmiy format, batafsil va tartibli, namuna videodagidek"}
+        print(f"PAY DATA: author={data.get('author')} topic={data.get('topic')} fan={data.get('fan')} count={count}")
+        if not data.get("author"): await state.update_data(author=cb.from_user.full_name or "Talaba")
+        if not data.get("topic"): await state.update_data(topic="Slayd")
+        data=await state.get_data()
+        # YANGI YO'L: Claude Skills — Claude O'ZI .pptx yasaydi (eng zo'r sifat)
+        _order = {"topic": data.get("topic",""), "fan": data.get("fan",""), "author": data.get("author",""), "university": data.get("university",""), "faculty": data.get("faculty",""), "group": data.get("group",""), "teacher": data.get("teacher",""), "count": count, "design": data.get("design","professional"), "style": data.get("style","toq_kok"), "lang": data.get("lang","uz")}
+        import re as _re2
+        _safe_author=_re2.sub(r"[^A-Za-z0-9_\- ]","",data.get("author","Talaba")).strip().replace(" ","_") or "Talaba"
+        _safe_topic=_re2.sub(r"[^A-Za-z0-9_\- ]","",data.get("topic","Slayd")).strip().replace(" ","_") or "Slayd"
+        _filename=f"{_safe_author}_{_safe_topic}.pptx"
+        try:
+            from bot.services.claude_docs import generate_slides_pptx
+            print("SKILLS YO'LI: Claude .pptx yasayapti (1-3 daqiqa)...")
+            _bytes, _name = await generate_slides_pptx(_order)
+            from aiogram.types import BufferedInputFile as _BIF2
+            _doc = _BIF2(_bytes, filename=_name or _filename)
+            await add_order(cb.from_user.id, "slides", data.get("topic",""), count, price)
+            pay_txt = "🎁 BEPUL" if is_free else f"{price:,} so'm yechildi"
+            await cb.message.answer_document(_doc, caption=f"🎉 Voy, zo'r chiqdi, jigar! 👏🔥\n\n📝 {data.get('topic')}\n🔢 {count} ta slayd\n🎨 {data.get('design')} / {data.get('style')}\n{pay_txt}\n\n💡 Kursdoshlaringga ham ulashib qo'y! 😊\n\nYana yasamoqchimisiz? /start ni bosing ✨", reply_markup=after_done_kb())
+            await state.clear()
+            return
+        except Exception as _skills_err:
+            print(f"SKILLS XATOSI, eski JSON usulga o'tamiz: {_skills_err}")
+            # Eski usulga tushamiz — quyidagi kod ishlaydi
         slides_data=await make_slides_content(ai_data)
-        path=f"output/slayd_{cb.from_user.id}.pptx"
-        build_pptx(data.get("topic","Slayd"), data.get("author",""), data.get("fan",""), slides_data, data.get("style","toq_kok"), data.get("design","professional"), path)
+        import re as _re
+        import re as _re2
+        _safe_author=_re2.sub(r"[^A-Za-z0-9_\- ]","",data.get("author","Talaba")).strip().replace(" ","_") or "Talaba"
+        _safe_topic=_re2.sub(r"[^A-Za-z0-9_\- ]","",data.get("topic","Slayd")).strip().replace(" ","_") or "Slayd"
+        path=f"output/{_safe_author}_{_safe_topic}.pptx"
+        meta={"university":data.get("university",""),"faculty":data.get("faculty",""),"group":data.get("group",""),"teacher":data.get("teacher",""),"design_level":data.get("design","professional"),"color_style":data.get("style","toq_kok"),"education_level":"Universitet talabasi","additional_requirements":"Rasmiy format, batafsil va tartibli, namuna videodagidek"}
+        build_pptx(data.get("topic","Slayd"), data.get("author",""), data.get("fan",""), slides_data, data.get("style","toq_kok"), data.get("design","professional"), path, meta=meta)
+        # FIX: Fayl borligini tekshir — FSInputFile yo'l xatosida [Errno 2] berardi, shuning uchun bayt sifatida yuboramiz
+        import os as _os
+        _abs = _os.path.abspath(path)
+        print(f"PPTX TEKSHIRUV: path={_abs} exists={_os.path.exists(_abs)} size={_os.path.getsize(_abs) if _os.path.exists(_abs) else 0}")
+        if not _os.path.exists(_abs) or _os.path.getsize(_abs) == 0:
+            raise RuntimeError(f"PPTX fayl yaratilmadi: {_abs}")
+        _data = open(_abs, "rb").read()
+        from aiogram.types import BufferedInputFile as _BIF
+        _doc = _BIF(_data, filename=f"{_safe_author}_{_safe_topic}.pptx")
         await add_order(cb.from_user.id, "slides", data.get("topic",""), count, price)
         pay_txt = "🎁 BEPUL" if is_free else f"{price:,} so'm yechildi"
         txt = pay_txt
-        await cb.message.answer_document(FSInputFile(path), caption=f"✅ Slayd tayyor!\n\n📝 {data.get('topic')}\n🔢 {count} ta slayd\n🎨 {data.get('design')} / {data.get('style')}\n{txt}\n\nYoqmadimi? /start bilan qayta yarating.", reply_markup=after_done_kb())
+        await cb.message.answer_document(_doc, caption=f"🎉 Voy, zo'r chiqdi, jigar! 👏🔥\n\n📝 {data.get('topic')}\n🔢 {count} ta slayd\n🎨 {data.get('design')} / {data.get('style')}\n{txt}\n\n💡 Kursdoshlaringga ham ulashib qo'y — ular ham xursand bo'lishadi! 😊\n\nYana yasamoqchimisiz? /start ni bosing ✨", reply_markup=after_done_kb())
         await state.clear()
         try: os.remove(path)
         except: pass
     except Exception as e:
         if not is_free: await update_user(cb.from_user.id, balance=user["balance"])
-        print(f"Slayd xatosi: {e}")
-        await cb.message.answer(f"❌ Xato bo'ldi: {str(e)[:300]}\n\nPul qaytarildi. Qayta urinib ko'ring.", reply_markup=main_kb()); await state.clear()
+        import traceback as _tb; print(f"Slayd xatosi: {e}"); _tb.print_exc()
+        await cb.message.answer(f"😔 Uzr jigar, faylni yuborishda kichik xatolik bo'ldi, lekin xavotir olma! 💛\n\nXato: {str(e)[:200]}\n\nPul qaytarildi, qayta urinib ko'r — bu safar albatta chiqadi! ✨", reply_markup=retry_kb()); await state.clear()

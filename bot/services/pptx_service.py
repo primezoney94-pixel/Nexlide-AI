@@ -1,56 +1,130 @@
 from pptx import Presentation
-from pptx.util import Inches, Pt
+from pptx.util import Inches, Pt, Emu
 from pptx.dml.color import RGBColor
-from pptx.enum.text import PP_ALIGN
-import os
-from bot.services.slides_design import STYLES_COLORS
+from pptx.enum.text import PP_ALIGN, MSO_ANCHOR
+from pptx.enum.shapes import MSO_SHAPE
+import os, re, traceback
 
-def build_pptx(topic, author, fan, slides_data, style_key, design_key, out_path):
-    """Rasmiy universitet slaydi: hech qayerda AI / Nexlide yozuvi yo'q.
-    Titul: Fan / Mavzu / Muallif. Har bir slaydda 5-6 ta to'liq gap."""
-    colors = STYLES_COLORS.get(style_key, STYLES_COLORS["toq_kok"])
-    bg, accent, text_c = colors["bg"], colors["accent"], colors["text"]
-    body_bg, body_text = colors["body_bg"], colors["body_text"]
-    prs = Presentation(); prs.slide_width=Inches(13.33); prs.slide_height=Inches(7.5)
-    def set_bg(slide, rgb):
-        slide.background.fill.solid(); slide.background.fill.fore_color.rgb=RGBColor(*rgb)
-    def textbox(slide, l,t,w,h, txt, size=28, bold=False, color=(0,0,0), align=PP_ALIGN.LEFT):
-        tx=slide.shapes.add_textbox(Inches(l),Inches(t),Inches(w),Inches(h)).text_frame; tx.word_wrap=True
-        p=tx.paragraphs[0]; p.text=txt; p.font.size=Pt(size); p.font.bold=bold; p.font.color.rgb=RGBColor(*color); p.alignment=align
-        return tx
-    def footer(slide, page, total):
-        # Faqat mavzu + sahifa raqami — hech qanday brend yo'q
-        textbox(slide, 0.8, 7.05, 11.7, 0.3, f"{topic}  •  {page} / {total}", size=11, color=(130,130,130))
-    total = len(slides_data) + 2  # titul + reja + asosiy + xulosa
-    # 1. TITUL — rasmiy
-    s=prs.slides.add_slide(prs.slide_layouts[6]); set_bg(s, bg)
-    shape=s.shapes.add_shape(1, Inches(0.8), Inches(1.2), Inches(1.2), Pt(6)); shape.fill.solid(); shape.fill.fore_color.rgb=RGBColor(*accent); shape.line.fill.background()
-    textbox(s, 0.8, 0.6, 11.7, 0.6, fan, size=22, color=text_c)
-    textbox(s, 0.8, 1.6, 11.7, 2.0, topic, size=44, bold=True, color=text_c)
-    textbox(s, 0.8, 4.2, 11.7, 0.8, f"Muallif: {author}", size=22, color=text_c)
-    # 2. REJA — emoji yo'q
-    s=prs.slides.add_slide(prs.slide_layouts[6]); set_bg(s, body_bg)
-    textbox(s, 0.8, 0.4, 11.7, 0.9, "Reja", size=34, bold=True, color=bg)
-    shape=s.shapes.add_shape(1, Inches(0.8), Inches(1.3), Inches(1.2), Pt(4)); shape.fill.solid(); shape.fill.fore_color.rgb=RGBColor(*accent); shape.line.fill.background()
-    body=s.shapes.add_textbox(Inches(0.8),Inches(1.7),Inches(11.7),Inches(5)).text_frame; body.word_wrap=True
-    for i,item in enumerate(slides_data[2:9],1):
-        p=body.paragraphs[0] if i==1 else body.add_paragraph(); p.text=f"{i}. {item['title']}"; p.font.size=Pt(22); p.font.color.rgb=RGBColor(*body_text); p.space_after=Pt(12)
-    footer(s, 2, total)
-    # 3..n ASOSIY — har bir slaydda 5-6 ta to'liq gap, shrift kichikroq, ma'lumot ko'p
-    for idx, item in enumerate(slides_data):
-        if idx<2: continue
-        s=prs.slides.add_slide(prs.slide_layouts[6]); set_bg(s, body_bg)
-        shape=s.shapes.add_shape(1, Inches(0.8), Inches(0.45), Inches(11.7), Pt(4)); shape.fill.solid(); shape.fill.fore_color.rgb=RGBColor(*accent); shape.line.fill.background()
-        textbox(s, 0.8, 0.7, 11.0, 1.0, item["title"], size=30, bold=True, color=bg)
-        textbox(s, 12.0, 0.7, 0.6, 0.6, f"{idx+1}", size=18, bold=True, color=accent, align=PP_ALIGN.RIGHT)
-        body=s.shapes.add_textbox(Inches(0.8),Inches(1.9),Inches(11.7),Inches(4.9)).text_frame; body.word_wrap=True
-        for j,b in enumerate(item["bullets"][:6]):
-            p=body.paragraphs[0] if j==0 else body.add_paragraph(); p.text=f"•  {b}"; p.font.size=Pt(20); p.font.color.rgb=RGBColor(*body_text); p.space_after=Pt(10); p.line_spacing=1.05
-        footer(s, idx+1, total)
-    # OXIRGI — Xulosa, emoji yo'q
-    s=prs.slides.add_slide(prs.slide_layouts[6]); set_bg(s, bg)
-    textbox(s, 0.8, 1.2, 11.7, 1.0, "Xulosa", size=40, bold=True, color=text_c, align=PP_ALIGN.CENTER)
-    textbox(s, 1.5, 2.6, 10.3, 2.2, slides_data[-1]["bullets"][0] if slides_data and slides_data[-1].get("bullets") else topic, size=22, color=text_c, align=PP_ALIGN.CENTER)
-    textbox(s, 0.8, 5.2, 11.7, 0.6, "E'tiboringiz uchun rahmat!", size=24, color=text_c, align=PP_ALIGN.CENTER)
-    textbox(s, 0.8, 6.0, 11.7, 0.6, f"{topic}  •  {author}", size=16, color=text_c, align=PP_ALIGN.CENTER)
-    os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True); prs.save(out_path); return out_path
+def _hex(v):
+    if isinstance(v, tuple): return RGBColor(*v)
+    v=str(v).lstrip("#")
+    return RGBColor(int(v[0:2],16), int(v[2:4],16), int(v[4:6],16))
+
+STYLES_COLORS={
+ "toq_kok":{"bg":"0F2A44","accent":"F59E0B"},
+ "yashil":{"bg":"14532D","accent":"F59E0B"},
+ "qizil":{"bg":"7F1D1D","accent":"F59E0B"},
+ "binafsha":{"bg":"4C1D95","accent":"F59E0B"},
+}
+
+def _tb(s, x, y, w, h, text, sz=14, bold=False, color=(30,41,59), align=PP_ALIGN.LEFT):
+    txBox=s.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
+    tf=txBox.text_frame; tf.word_wrap=True
+    p=tf.paragraphs[0]; p.text=str(text or ""); p.font.size=Pt(sz); p.font.bold=bold; p.font.color.rgb=_hex(color) if isinstance(color,str) else RGBColor(*color); p.alignment=align
+    return tf
+
+def _rect(s, x, y, w, h, fill, line=None):
+    shp=s.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(x), Inches(y), Inches(w), Inches(h))
+    shp.fill.solid(); shp.fill.fore_color.rgb=_hex(fill) if isinstance(fill,str) else RGBColor(*fill)
+    shp.line.fill.background()
+    shp.shadow.inherit=False
+    return shp
+
+def _add_animation(prs):
+    from pptx.oxml.ns import qn
+    from lxml import etree
+    for slide in prs.slides:
+        timing=slide._element.find(qn('p:timing'))
+        if timing is not None: continue
+        timing=etree.SubElement(slide._element, qn('p:timing'))
+        tnLst=etree.SubElement(timing, qn('p:tnLst'))
+        par=etree.SubElement(tnLst, qn('p:par'))
+        cTn=etree.SubElement(par, qn('p:cTn'), {'id':'1','dur':'indefinite','restart':'never','fill':'hold'})
+        etree.SubElement(cTn, qn('p:stCondLst')).append(etree.Element(qn('p:cond'), {'delay':'indefinite'}))
+        child=etree.SubElement(cTn, qn('p:childTnLst'))
+        seq=etree.SubElement(child, qn('p:seq'), {'concurrent':'1','nextAc':'seek'})
+        cTn2=etree.SubElement(seq, qn('p:cTn'), {'id':'2','dur':'indefinite','restart':'never','fill':'hold','nodeType':'clickEffect'})
+        etree.SubElement(cTn2, qn('p:stCondLst')).append(etree.Element(qn('p:cond'), {'delay':'0'}))
+        etree.SubElement(cTn2, qn('p:childTnLst'))
+
+def _build_minimal(topic, author, fan, slides_data, out_path):
+    prs=Presentation(); prs.slide_width=Inches(13.33); prs.slide_height=Inches(7.5)
+    s=prs.slides.add_slide(prs.slide_layouts[6])
+    _rect(s,0,0,13.33,7.5,"0F2A44")
+    _tb(s,0.7,1.0,11.9,1.5,topic,sz=40,bold=True,color=(255,255,255))
+    _tb(s,0.7,3.0,11.9,0.8,fan or "",sz=18,color=(203,213,225))
+    _tb(s,0.7,4.0,11.9,0.6,f"Muallif: {author}",sz=16,color=(255,255,255))
+    for item in (slides_data or [])[:15]:
+        s2=prs.slides.add_slide(prs.slide_layouts[6])
+        _rect(s2,0,0,13.33,7.5,"F8FAFC")
+        _tb(s2,0.6,0.4,12.1,0.8,str(item.get("title","Slayd")),sz=26,bold=True)
+        y=1.4
+        for b in (item.get("bullets") or [])[:5]:
+            _tb(s2,0.6,y,12.1,0.6,f"\u2022  {b}",sz=14); y+=0.7
+        for c in (item.get("cards") or [])[:4]:
+            _tb(s2,0.6,y,12.1,0.6,f"\u2022  {c.get('head','')}: {c.get('body','')}",sz=14); y+=0.7
+    os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True); prs.save(out_path)
+    print(f"PPTX SAQLANDI (minimal): {out_path}")
+    return out_path
+
+def _build_main(topic, author, fan, slides_data, style_key, design_key, out_path, meta=None):
+    meta=meta or {}
+    raw=STYLES_COLORS.get(style_key, STYLES_COLORS["toq_kok"])
+    NAVY=raw["bg"]; ACCENT=raw["accent"]
+    prs=Presentation(); prs.slide_width=Inches(13.33); prs.slide_height=Inches(7.5)
+    # 1. TITUL
+    s=prs.slides.add_slide(prs.slide_layouts[6])
+    _rect(s,0,0,13.33,7.5,NAVY)
+    _rect(s,0,0,0.18,7.5,ACCENT)
+    _tb(s,0.8,0.5,11.9,0.5,str(meta.get("university","") or ""),sz=13,color=(203,213,225))
+    _tb(s,0.8,1.4,11.9,1.8,str(topic),sz=40,bold=True,color=(255,255,255))
+    _tb(s,0.8,3.3,11.9,0.6,str(fan or ""),sz=18,color=(203,213,225))
+    _tb(s,0.8,4.4,11.9,0.5,f"Muallif: {author}",sz=16,color=(255,255,255))
+    _tb(s,0.8,5.0,11.9,0.5,f"Guruh: {meta.get('group','')}   O\u2019qituvchi: {meta.get('teacher','')}",sz=14,color=(203,213,225))
+    _tb(s,0.8,5.6,11.9,0.5,f"Fakultet: {meta.get('faculty','')}",sz=13,color=(203,213,225))
+    # 2. REJA
+    s=prs.slides.add_slide(prs.slide_layouts[6])
+    _rect(s,0,0,13.33,7.5,"F8FAFC")
+    _rect(s,0,0,13.33,1.1,NAVY)
+    _tb(s,0.6,0.25,12.1,0.7,"Taqdimot rejasi",sz=26,bold=True,color=(255,255,255))
+    y=1.5
+    for i, item in enumerate((slides_data or [])[:10]):
+        _tb(s,0.8,y,12.0,0.5,f"{i+1}. {item.get('title','')}",sz=15); y+=0.55
+    # 3.. QOLGAN SLAYDLAR
+    for item in (slides_data or []):
+        s=prs.slides.add_slide(prs.slide_layouts[6])
+        _rect(s,0,0,13.33,7.5,"FFFFFF")
+        _rect(s,0,0,13.33,1.1,NAVY)
+        _tb(s,0.6,0.25,12.1,0.7,str(item.get("title","Slayd")),sz=24,bold=True,color=(255,255,255))
+        if item.get("subtitle"):
+            _tb(s,0.6,1.35,12.1,0.7,str(item.get("subtitle")),sz=15,color=(100,116,139))
+        y=2.2
+        for b in (item.get("bullets") or [])[:6]:
+            _tb(s,0.8,y,12.0,0.6,f"\u2022  {b}",sz=15); y+=0.6
+        for c in (item.get("cards") or [])[:4]:
+            _rect(s,0.8,y,11.7,0.7,"F1F5F9")
+            _tb(s,1.0,y+0.12,11.3,0.5,f"{c.get('head','')}: {c.get('body','')}",sz=14,bold=False); y+=0.85
+        if item.get("formula"):
+            _rect(s,0.8,y,11.7,0.8,"FEF3C7")
+            _tb(s,1.0,y+0.15,11.3,0.5,str(item.get("formula")),sz=15,bold=True); y+=0.95
+        if item.get("rows"):
+            for r in item.get("rows")[:4]:
+                _tb(s,0.8,y,12.0,0.5," | ".join(str(x) for x in r),sz=13); y+=0.45
+    # Animatsiya — xato bo'lsa ham fayl chiqishi kerak
+    try:
+        _add_animation(prs)
+    except Exception as e:
+        print(f"Animatsiya qo'shilmadi, davom etamiz: {e}")
+    # SAQLASH — bu qator _build_main ichida, to'g'ri joyda!
+    os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
+    prs.save(out_path)
+    print(f"PPTX SAQLANDI: {out_path}")
+    return out_path
+
+def build_pptx(topic, author, fan, slides_data, style_key, design_key, out_path, meta=None):
+    try:
+        return _build_main(topic, author, fan, slides_data, style_key, design_key, out_path, meta=meta)
+    except Exception as e:
+        print(f"PPTX ASOSIY DIZAYN XATOSI: {e}"); traceback.print_exc()
+        print("PPTX FALLBACK: minimal dizaynda qayta yasayapman...")
+        return _build_minimal(topic, author, fan, slides_data, out_path)
