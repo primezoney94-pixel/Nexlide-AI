@@ -268,7 +268,12 @@ async def pay_slides(cb: CallbackQuery, state: FSMContext):
         schema = {"type":"object","properties":{
             "title":{"type":"string"},"subtitle":{"type":"string"},"author":{"type":"string"},
             "slides":{"type":"array","items":{"type":"object","properties":{
-                "title":{"type":"string"},"bullets":{"type":"array","items":{"type":"string"}}},
+                "title":{"type":"string"},"subtitle":{"type":"string"},
+                "bullets":{"type":"array","items":{"type":"string"}},
+                "cards":{"type":"array","items":{"type":"object","properties":{
+                    "head":{"type":"string"},"body":{"type":"string"}},"required":["head","body"]}},
+                "formula":{"type":"string"},
+                "rows":{"type":"array","items":{"type":"array","items":{"type":"string"}}}},
                 "required":["title","bullets"]}},
             "sources":{"type":"array","items":{"type":"string"}}},
             "required":["title","slides","sources"]}
@@ -277,7 +282,7 @@ async def pay_slides(cb: CallbackQuery, state: FSMContext):
             "Hech qanday AI brendi, 'Nexlide', emoji yozma. "
             "Bo'sh qavs [], bo'sh karta yozma. Har bir slayd to'liq, batafsil, tartibli bo'lsin. "
             "Faktlarni o'ylab topma — faqat umumiy qabul qilingan rasmiy bilimlarni yoz. "
-            "Javob faqat sxemaga mos JSON bo'lsin."
+            "Javob faqat sxemaga mos JSON bo'lsin. NAMUNA USLUBI: har bir kontent slaydida kamida 1 ta karta (head+body), kerakli joyda formula (masalan Aktiv = Passiv) va kerakli joyda jadval (rows) ber. Faqat bullet bilan to'ldirma."
         )
         content_user = (
             f"Mavzu: {topic}\nFan: {data.get('fan','')}\nMuallif: {author}\n"

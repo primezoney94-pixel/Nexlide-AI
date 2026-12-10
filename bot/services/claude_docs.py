@@ -36,6 +36,7 @@ from typing import Any, NamedTuple, Optional
 from xml.sax.saxutils import escape as _xml_escape
 
 import anthropic
+import httpx
 from anthropic import AsyncAnthropic
 
 from bot.config import settings
@@ -109,11 +110,9 @@ def get_client() -> AsyncAnthropic:
     """Bitta umumiy AsyncAnthropic klienti (har safar yangi ochilmaydi)."""
     global _client
     if _client is None:
-        # FIX: httpx.Timeout ishlatmaymiz — yangi SDK httpx2 kutadi, eski httpx bilan ziddiyat chiqadi.
-        # Oddiy son (600.0) bersak, SDK o'zi to'g'ri Timeout turiga o'giradi.
         _client = AsyncAnthropic(
             api_key=_api_key(),
-            timeout=600.0,
+            timeout=httpx.Timeout(600.0, connect=15.0),
             max_retries=2,
         )
     return _client
